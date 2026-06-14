@@ -147,6 +147,15 @@ async def hunt(req: HuntRequest):
     
     state = new_state(req.skills, req.location, req.provider, req.api_key, req.model,
                       run_id=run_id, target_emails=req.target_emails, profile=profile, demo_recipient=demo_to)
+    # Cross-session dedupe: seed this run's skip-set with everyone we've already
+    # emailed for real in past sessions, so the same lead is never contacted twice.
+    if req.live_mode:
+        from app.toolkit import sent_registry
+        already = sent_registry.load_contacted_emails(live_only=True)
+        state["sent_emails"] = sorted(already)
+        if already:
+            events.emit(run_id, {"node": "scrape", "status": "running",
+                                 "message": f"Loaded {len(already)} previously-emailed contacts — will skip duplicates"})
     asyncio.get_event_loop().run_in_executor(None, _run_graph_bg, state)
     return {"run_id": run_id}
 

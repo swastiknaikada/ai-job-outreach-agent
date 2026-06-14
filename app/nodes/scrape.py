@@ -2,6 +2,7 @@
 import logging
 from app.state import Lead
 from app.toolkit.scrapers import search_leads
+from app.toolkit import sent_registry
 from app import events
 
 logger = logging.getLogger("ai-agent.nodes.scrape")
@@ -20,6 +21,12 @@ def scrape_leads(state: dict) -> dict:
                   url=r.get("url", ""), description=r.get("description", ""),
                   raw_text=r.get("raw_text", ""),
                   hr_email=r.get("hr_email") or None, hr_name=r.get("hr_name", "")) for r in raw]
+    # Cross-session dedupe: drop leads already emailed in a past run (live only).
+    live = not state.get("demo_recipient")
+    leads, dropped = sent_registry.filter_uncontacted(leads, live=live)
+    if dropped:
+        events.emit(rid, {"node": "scrape", "status": "running",
+                          "message": f"Skipped {dropped} already-contacted lead(s) from past sessions"})
     events.emit(rid, {"node": "scrape", "status": "done",
                       "message": f"Found {len(leads)} leads"})
     # `done` is owned entirely by route_after_pick now, so a 0-lead round can

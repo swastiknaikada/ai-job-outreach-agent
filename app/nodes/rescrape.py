@@ -8,6 +8,7 @@ rounds, sets sources_exhausted=True so the loop terminates.
 import logging
 from app.state import Lead
 from app.toolkit.scrapers import search_leads
+from app.toolkit import sent_registry
 from app.config import MAX_SCRAPE_ROUNDS
 from app import events
 
@@ -33,6 +34,12 @@ def rescrape_leads(state: dict) -> dict:
 
     existing_urls = {l.url for l in state["leads"] if l.url}
     fresh = [l for l in new_leads if l.url not in existing_urls]
+    # Also drop anyone we've emailed for real in a previous session.
+    live = not state.get("demo_recipient")
+    fresh, dropped = sent_registry.filter_uncontacted(fresh, live=live)
+    if dropped:
+        events.emit(rid, {"node": "rescrape", "status": "running",
+                          "message": f"Skipped {dropped} already-contacted lead(s) from past sessions"})
 
     sources_exhausted = state.get("sources_exhausted", False) or len(fresh) == 0
     events.emit(rid, {"node": "rescrape", "status": "done",

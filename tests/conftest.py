@@ -2,6 +2,16 @@
 import pytest
 
 
+@pytest.fixture(autouse=True)
+def _isolate_output_files(monkeypatch, tmp_path):
+    """Keep tests from touching the real output/ files. Any test that sends an
+    email or records a contact writes to a per-test tmp dir instead of the
+    committed registry / send-log."""
+    from app.toolkit import sent_registry, email_sender
+    monkeypatch.setattr(sent_registry, "REGISTRY_PATH", tmp_path / "sent_registry.json")
+    monkeypatch.setattr(email_sender, "LOG_PATH", tmp_path / "email_send_log.json")
+
+
 class FakeLLM:
     """Stand-in for a LangChain chat model. Returns a queued response."""
     def __init__(self, reply="FAKE"):
