@@ -1,0 +1,24 @@
+"""Node: scrape_leads — search by skills, fill state['leads'] with Lead objects."""
+import logging
+from app.state import Lead
+from app.toolkit.scrapers import search_leads
+from app import events
+
+logger = logging.getLogger("ai-agent.nodes.scrape")
+
+
+def scrape_leads(state: dict) -> dict:
+    rid = state.get("run_id", "")
+    events.emit(rid, {"node": "scrape", "status": "running", "message": "Searching for leads…"})
+    try:
+        raw = search_leads(state["skills"], state["location"], limit=10)
+    except Exception as e:
+        logger.warning("scrape failed: %s", e)
+        raw = []
+    leads = [Lead(company=r["company"], title=r["title"], location=r.get("location", ""),
+                  url=r.get("url", ""), description=r.get("description", ""),
+                  raw_text=r.get("raw_text", "")) for r in raw]
+    events.emit(rid, {"node": "scrape", "status": "done",
+                      "message": f"Found {len(leads)} leads"})
+    return {**state, "leads": leads, "current_index": 0,
+            "done": len(leads) == 0}

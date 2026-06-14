@@ -19,3 +19,20 @@ def test_search_leads_parses_results(monkeypatch):
     assert len(leads) >= 1
     assert leads[0]["company"] == "Acme"
     assert leads[0]["title"] == "Data Analyst"
+
+
+from app.nodes import scrape as scrape_node
+from app.state import new_state
+from app import events
+
+
+def test_scrape_node_fills_leads(monkeypatch):
+    monkeypatch.setattr(scrape_node, "search_leads",
+                        lambda skills, location, limit=10: [
+                            {"company": "Acme", "title": "DA", "location": "Pune",
+                             "url": "u", "description": "d", "raw_text": "r"}])
+    s = new_state("Python", "Pune", "opencode", "k", "m", run_id="r1")
+    events.reset("r1")
+    out = scrape_node.scrape_leads(s)
+    assert len(out["leads"]) == 1
+    assert out["leads"][0].company == "Acme"
