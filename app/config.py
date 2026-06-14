@@ -30,8 +30,8 @@ GMAIL_APP_PASSWORD = os.getenv("GMAIL_APP_PASSWORD", "").strip()
 
 # Generic profile — user edits in README setup. No real personal data committed.
 USER_PROFILE = {
-    "name": os.getenv("PROFILE_NAME", "Your Name"),
-    "email": os.getenv("PROFILE_EMAIL", "you@example.com"),
-    "phone": os.getenv("PROFILE_PHONE", "+00-0000000000"),
-    "location": os.getenv("PROFILE_LOCATION", "Your City"),
+    "name": os.getenv("PROFILE_NAME", "[Your Name]"),
+    "email": os.getenv("PROFILE_EMAIL", "[your.email@example.com]"),
+    "phone": os.getenv("PROFILE_PHONE", "[+1-0000000000]"),
+    "location": os.getenv("PROFILE_LOCATION", "[Your City]"),
 }
