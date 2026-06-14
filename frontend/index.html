@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Job-Outreach Agent</title>
+<style>
+  body{font-family:Segoe UI,Arial,sans-serif;max-width:920px;margin:0 auto;padding:18px;color:#111}
+  h1{font-size:22px} h2{font-size:15px;margin:14px 0 6px;border-bottom:1px solid #ccc;padding-bottom:3px}
+  .panel{border:1px solid #ddd;border-radius:8px;padding:14px;margin-bottom:14px}
+  label{display:block;font-size:13px;margin:6px 0 2px} input,select,textarea{width:100%;padding:7px;font-size:13px;box-sizing:border-box}
+  button{background:#111;color:#fff;border:0;border-radius:6px;padding:9px 16px;font-size:14px;cursor:pointer;margin-top:8px}
+  button.sec{background:#eee;color:#111}
+  .tabs button{background:#eee;color:#111;margin-right:6px} .tabs button.active{background:#111;color:#fff}
+  #live{font-family:Consolas,monospace;font-size:12px;background:#0c0c0c;color:#0f0;padding:10px;height:260px;overflow:auto;border-radius:6px}
+  .mailrow{border:1px solid #eee;border-radius:6px;padding:8px;margin:6px 0;cursor:pointer}
+  .badge{font-size:11px;padding:2px 8px;border-radius:10px;color:#fff}
+  .sent{background:#137333}.failed{background:#b00020}.skipped{background:#888}.drafted{background:#1a73e8}
+  .hidden{display:none}
+</style></head>
+<body>
+<h1>AI Job-Outreach Agent</h1>
+
+<div class="panel">
+  <h2>1 · AI Provider</h2>
+  <label>Provider</label>
+  <select id="provider">
+    <option value="opencode" selected>OpenCode (DeepSeek V4 Flash Free)</option>
+    <option value="gemini">Gemini</option>
+    <option value="anthropic">Anthropic</option>
+  </select>
+  <label>API key (stored only in this browser)</label>
+  <input id="apikey" type="password" placeholder="paste your key">
+  <label>Model</label>
+  <input id="model" value="deepseek-v4-flash-free">
+</div>
+
+<div class="panel">
+  <h2>2 · Resumes</h2>
+  <input id="resumefile" type="file" accept=".pdf,.html" multiple>
+  <button class="sec" onclick="uploadResumes()">Upload</button>
+  <div id="resumelist" style="font-size:12px;margin-top:6px;color:#555"></div>
+</div>
+
+<div class="panel">
+  <h2>3 · What to hunt for</h2>
+  <label>Skills / keywords</label>
+  <input id="skills" placeholder="Python, Pandas, Data Analyst, ML">
+  <label>Location</label>
+  <input id="location" value="Pune, Remote">
+  <button onclick="startHunt()">▶ Start Hunt</button>
+</div>
+
+<div class="panel">
+  <h2>4 · Agent</h2>
+  <div class="tabs">
+    <button id="tabLive" class="active" onclick="showTab('live')">Live</button>
+    <button id="tabMail" onclick="showTab('mail')">Mailbox</button>
+  </div>
+  <div id="live"></div>
+  <div id="mailbox" class="hidden"></div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+// Persist key locally
+$("apikey").value = localStorage.getItem("apikey") || "";
+$("provider").value = localStorage.getItem("provider") || "opencode";
+$("apikey").oninput = () => localStorage.setItem("apikey", $("apikey").value);
+$("provider").oninput = () => localStorage.setItem("provider", $("provider").value);
+
+function showTab(t){
+  $("live").classList.toggle("hidden", t!=="live");
+  $("mailbox").classList.toggle("hidden", t!=="mail");
+  $("tabLive").classList.toggle("active", t==="live");
+  $("tabMail").classList.toggle("active", t==="mail");
+}
+function logLive(msg){ const d=$("live"); d.innerHTML += msg+"\n"; d.scrollTop=d.scrollHeight; }
+
+async function uploadResumes(){
+  const files = $("resumefile").files;
+  for(const f of files){
+    const fd = new FormData(); fd.append("file", f);
+    await fetch("/resumes", {method:"POST", body:fd});
+  }
+  $("resumelist").textContent = "Uploaded: " + [...files].map(f=>f.name).join(", ");
+}
+
+function addMail(ev){
+  const row=document.createElement("div"); row.className="mailrow";
+  const st=(ev.status==="done")?"sent":(ev.status||"drafted");
+  row.innerHTML=`<b>${ev.lead||""}</b> <span class="badge ${st}">${st}</span><br>
+    <small>${ev.recipient||""} — ${ev.subject||""}</small>`;
+  $("mailbox").prepend(row);
+}
+
+async function startHunt(){
+  $("live").innerHTML=""; $("mailbox").innerHTML="";
+  const body={skills:$("skills").value, location:$("location").value,
+              provider:$("provider").value, api_key:$("apikey").value, model:$("model").value};
+  const r=await fetch("/hunt",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  const {run_id}=await r.json();
+  logLive("▶ run "+run_id+" started");
+  const es=new EventSource("/stream/"+run_id);
+  es.onmessage=e=>{
+    const ev=JSON.parse(e.data);
+    logLive(`[${ev.node}] ${ev.message||""}`);
+    if(ev.node==="send") addMail(ev);
+    if(ev.node==="end"){ logLive("■ finished"); es.close(); }
+  };
+}
+</script>
+</body></html>
