@@ -7,6 +7,7 @@ from app.nodes.find_email import find_email_node, route_after_find
 from app.nodes.tailor import tailor_resume_node
 from app.nodes.write import write_email_node
 from app.nodes.send import send_email_node
+from app.nodes.rescrape import rescrape_leads
 
 
 def build_graph():
@@ -17,11 +18,13 @@ def build_graph():
     g.add_node("tailor", tailor_resume_node)
     g.add_node("write", write_email_node)
     g.add_node("send", send_email_node)
+    g.add_node("rescrape", rescrape_leads)
 
     g.set_entry_point("scrape")
     g.add_edge("scrape", "pick")
     g.add_conditional_edges("pick", route_after_pick,
-                            {"done": END, "continue": "find_email"})
+                            {"done": END, "continue": "find_email", "rescrape": "rescrape"})
+    g.add_edge("rescrape", "pick")
     g.add_conditional_edges("find_email", route_after_find,
                             {"skip": "pick", "proceed": "tailor"})
     g.add_edge("tailor", "write")

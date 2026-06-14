@@ -28,7 +28,7 @@ from app import events
 
 def test_scrape_node_fills_leads(monkeypatch):
     monkeypatch.setattr(scrape_node, "search_leads",
-                        lambda skills, location, limit=10: [
+                        lambda skills, location, limit=10, **kw: [
                             {"company": "Acme", "title": "DA", "location": "Pune",
                              "url": "u", "description": "d", "raw_text": "r"}])
     s = new_state("Python", "Pune", "opencode", "k", "m", run_id="r1")

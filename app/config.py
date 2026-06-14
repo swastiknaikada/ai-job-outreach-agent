@@ -12,6 +12,15 @@ OPENCODE_BASE_URL = "https://opencode.ai/zen/v1"
 DAILY_EMAIL_CAP = int(os.getenv("DAILY_EMAIL_CAP", "50"))
 DEMO_RECIPIENT = os.getenv("DEMO_RECIPIENT", "").strip()
 
+# Hunt-loop bounds. The graph re-scrapes up to MAX_SCRAPE_ROUNDS times chasing
+# the email target; recursion limit is sized from the worst-case pool so a
+# fully-emailless pool still terminates cleanly instead of raising.
+MAX_SCRAPE_ROUNDS = int(os.getenv("MAX_SCRAPE_ROUNDS", "4"))
+POOL_SIZE_HINT = int(os.getenv("POOL_SIZE_HINT", "120"))
+GRAPH_RECURSION_LIMIT = (POOL_SIZE_HINT * (MAX_SCRAPE_ROUNDS + 1) * 3) + 50
+
+APIFY_READY = bool(os.getenv("APIFY_TOKEN_1", "").strip() or os.getenv("APIFY_TOKEN", "").strip())
+
 RESUMES_DIR = ROOT / "resumes"
 OUTPUT_DIR = ROOT / "output"
 
