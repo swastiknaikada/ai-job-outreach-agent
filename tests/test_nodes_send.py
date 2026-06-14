@@ -33,3 +33,30 @@ def test_daily_cap_blocks(monkeypatch, tmp_path):
         demo_recipient="", attachment=None, daily_cap=50,
     )
     assert ok is False
+
+
+from app.nodes import send as send_node
+from app.state import new_state, Lead
+
+
+def test_send_node_advances_index(monkeypatch):
+    monkeypatch.setattr(send_node, "send_email", lambda **kw: True)
+    s = new_state("Python", "Pune", "opencode", "k", "m", run_id="rs")
+    s["leads"] = [Lead(company="Acme", title="DA", hr_email="hr@acme.io",
+                       email_subject="s", email_body="b")]
+    s["current_index"] = 0
+    out = send_node.send_email_node(s)
+    assert out["current_index"] == 1
+    assert out["leads"][0].status == "sent"
+    assert out["sent_count"] == 1
+
+
+def test_send_node_marks_failed(monkeypatch):
+    monkeypatch.setattr(send_node, "send_email", lambda **kw: False)
+    s = new_state("Python", "Pune", "opencode", "k", "m", run_id="rs")
+    s["leads"] = [Lead(company="Acme", title="DA", hr_email="hr@acme.io",
+                       email_subject="s", email_body="b")]
+    s["current_index"] = 0
+    out = send_node.send_email_node(s)
+    assert out["leads"][0].status == "failed"
+    assert out["current_index"] == 1  # still advances — one failure never stalls the loop
